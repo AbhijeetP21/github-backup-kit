@@ -161,7 +161,7 @@ class CoreTests(unittest.TestCase):
             atomic_json(root/'state.json',{'last_success_at':datetime.now(timezone.utc).isoformat()})
             real_write=atomic_json
             def interrupted_write(path,value):
-                if path==config_path:raise OSError('simulated interrupted config write')
+                if Path(path).resolve()==config_path.resolve():raise OSError('simulated interrupted config write')
                 return real_write(path,value)
             with patch('backup_app.core.load_config',return_value=config),patch('backup_app.core.api_for'), \
                  patch('backup_app.core.inventory',return_value=({},[{'id':1}])),patch('backup_app.core.atomic_json',side_effect=interrupted_write):

@@ -37,7 +37,7 @@ def create_archive(working: Path, snapshots: Path, run_id: str, metadata: dict):
     snapshots=long_path(snapshots)
     snapshots.mkdir(parents=True, exist_ok=True)
     entries = sorted(working.rglob('*'))
-    if any(p.is_symlink() for p in entries):
+    if working.is_symlink() or any(p.is_symlink() for p in entries):
         raise BackupError('Symlinks are not allowed in the backup working directory.')
     paths = [p for p in entries if p.is_file()]
     directories = [p.relative_to(working).as_posix() for p in entries if p.is_dir()]
@@ -46,7 +46,7 @@ def create_archive(working: Path, snapshots: Path, run_id: str, metadata: dict):
     check_space(snapshots, sum(p.stat().st_size for p in paths) + len(paths)*512)
     records, names = [], set()
     for p in paths:
-        if p.is_symlink() or any(a.is_symlink() for a in p.parents if a != working.parent):
+        if p.is_symlink() or any((working / parent).is_symlink() for parent in p.relative_to(working).parents):
             raise BackupError('Symlinks are not allowed in the backup working directory.')
         name = p.relative_to(working).as_posix()
         safe_name(name)

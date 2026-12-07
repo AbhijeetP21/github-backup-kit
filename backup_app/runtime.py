@@ -171,6 +171,9 @@ class Runner:
             p.kill()
             p.wait()
             raise
+        finally:
+            p.stdout.close()
+            p.stderr.close()
         if p.returncode and not allow_failure:
             # Never echo remote data, command arguments, or raw credential-helper output.
             raise BackupError(f'{Path(str(args[0])).name} failed (exit {p.returncode}); check network, permissions, and credentials.')

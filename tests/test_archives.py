@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -74,6 +75,23 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(destination.joinpath("unicode-ü.bin").read_bytes(), b"\x00\x01\xff")
             self.assertTrue(destination.joinpath("manifest.json").is_file())
             self.assertFalse(snapshots.joinpath("run-001.zip.part").exists())
+
+    @unittest.skipIf(os.name == 'nt', 'POSIX symbolic-link paths')
+    def test_linked_parent_is_supported_but_payload_links_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real = root / 'real'
+            real.mkdir()
+            linked = root / 'linked'
+            linked.symlink_to(real, target_is_directory=True)
+            working = linked / 'working'
+            working.mkdir()
+            (working / 'data').write_text('payload')
+            archive, _ = create_archive(working, linked / 'snapshots', 'valid', {})
+            self.assertEqual(len(verify_archive(archive)['files']), 1)
+            (working / 'unsafe-link').symlink_to(real)
+            with self.assertRaisesRegex(BackupError, 'Symlinks'):
+                create_archive(working, linked / 'snapshots', 'invalid', {})
 
     def test_checksum_tamper_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
