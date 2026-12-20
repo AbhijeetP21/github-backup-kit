@@ -191,6 +191,16 @@ A new archive is verified before atomic publication. Older points are expired on
 
 Prior points preserve branch tips that were later deleted or force-pushed. This protects states captured by retained backups, not every intermediate change or expired point. Keep a second physical copy if disk loss is part of your recovery plan.
 
+## Between backups: daily refresh, alerts, restore test
+
+A second Windows task, `GithubLocalBackup-Maintenance`, runs `backup.py maintain` at sign-in and hourly. Register it once with `.venv\Scripts\python.exe register_maintenance.py` (`--dry-run` shows it, `--remove` deletes it). It does three jobs and never creates a recovery point:
+
+1. **Daily mirror refresh.** About once a day it fetches new commits into `data\working\repositories\ID\repository.git`, and clones new repositories. This working copy is a normal bare Git mirror, so you can clone it directly. It is fresher than the ZIP but is **not** a verified, independent recovery point. It skips when a full backup is due within 3 hours or is running.
+2. **Alerts.** It raises a Windows notification and writes `data\ALERTS.txt` when: no full backup for more than the interval plus 5 days (20 days by default), the last full backup failed, the GitHub access check keeps failing (over 6 hours), the daily refresh has not succeeded for 3 days, the restore test failed or has not passed for 45 days, or the backup drive has under 3 GB free. It repeats once a day until fixed. Test it with `backup.py maintain --test-notification`.
+3. **Monthly restore test.** It verifies every checksum in the newest ZIP, extracts one random non-empty repository, runs `git fsck`, clones it, and checks that the commit and files match. It deletes its temporary files afterward. Run it now with `backup.py maintain --selftest`.
+
+`backup.py status` shows the maintenance state. Force a refresh with `backup.py maintain --refresh`.
+
 ## Restore without GitHub
 
 Restore into a **new directory**. Examples for macOS/Linux:

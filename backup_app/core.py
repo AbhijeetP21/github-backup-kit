@@ -485,6 +485,7 @@ def status(config):
     result['interval_days']=config.get('interval_days',15)
     result['keep']=config.get('retention',6)
     result['next_due_at']='now' if result['due'] else (parse_time(state['last_success_at'])+timedelta(days=result['interval_days'])).isoformat()
+    result['maintenance']=read_json(root/'maintenance.json',{})
     result['catalog']=str(root/'working'/'stars'/'starred_repositories.html') if config.get('include_stars',True) else None
     result['excluded_repository_ids']=config.get('excluded_repository_ids',[])
     print(json.dumps(result,indent=2))
@@ -504,6 +505,9 @@ def main(argv=None):
     ignore.add_argument('--ignore-list');ignore.add_argument('--clear-ignore-list',action='store_true')
     subs.add_parser('preflight');subs.add_parser('status')
     run=subs.add_parser('run');run.add_argument('--force',action='store_true');run.add_argument('--check-context',action='store_true')
+    maintain=subs.add_parser('maintain',help='Daily mirror refresh, failure alerts, monthly restore test')
+    maintain.add_argument('--refresh',action='store_true',help='Refresh mirrors now');maintain.add_argument('--selftest',action='store_true',help='Run the restore test now')
+    maintain.add_argument('--test-notification',action='store_true',help='Send a test desktop notification')
     verify=subs.add_parser('verify');verify.add_argument('--archive',type=Path)
     restore=subs.add_parser('restore');restore.add_argument('archive',type=Path);restore.add_argument('destination',type=Path)
     missing=subs.add_parser('accept-missing');missing.add_argument('repository_id',type=int)
@@ -521,6 +525,9 @@ def main(argv=None):
             print('Restored',m['run_id'],'to',args.destination.resolve());return 0
         c=load_config(args.config)
         if args.command=='run':return run_backup(args.config,force=args.force,check_context=args.check_context)
+        if args.command=='maintain':
+            from .maintenance import maintain
+            return maintain(args.config,force_refresh=args.refresh,force_selftest=args.selftest,test_notification=args.test_notification)
         if args.command=='preflight':print(json.dumps(preflight(c),indent=2));return 0
         if args.command=='status':status(c);return 0
         root=Path(c['destination'])
